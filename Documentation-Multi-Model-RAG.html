@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multimodal RAG Pipeline — شرح </title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/atom-one-dark.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/languages/python.min.js"></script>
+<style>
+:root{
+  --bg:#12151c;
+  --panel:#191d28;
+  --panel-alt:#1f2433;
+  --border:#2a3142;
+  --text:#e7e5e0;
+  --text-muted:#8b93a7;
+  --gold:#e8a33d;
+  --teal:#4fd1c5;
+  --rose:#e2685c;
+  --violet:#9b8cf2;
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:'Inter',sans-serif;
+  line-height:1.85;
+  font-size:16px;
+}
+::selection{background:var(--gold);color:#12151c;}
+
+/* layout */
+.layout{display:flex;min-height:100vh;}
+.sidebar{
+  width:300px;
+  flex-shrink:0;
+  background:var(--panel);
+  border-left:1px solid var(--border);
+  padding:28px 20px;
+  position:sticky;
+  top:0;
+  height:100vh;
+  overflow-y:auto;
+}
+.sidebar h1{
+  font-family:'Space Grotesk',sans-serif;
+  font-size:20px;
+  color:var(--gold);
+  margin:0 0 4px 0;
+  direction:ltr;
+  text-align:right;
+}
+.sidebar .subtitle{
+  color:var(--text-muted);
+  font-size:13px;
+  margin-bottom:26px;
+  direction:rtl;
+}
+.rail{list-style:none;margin:0;padding:0;position:relative;}
+.rail::before{
+  content:"";
+  position:absolute;
+  right:11px;
+  top:6px;
+  bottom:6px;
+  width:2px;
+  background:linear-gradient(var(--gold),var(--teal));
+  opacity:.35;
+}
+.rail li{position:relative;padding:0 34px 22px 0;}
+.rail li .node{
+  position:absolute;
+  right:0;top:2px;
+  width:24px;height:24px;
+  border-radius:50%;
+  background:var(--panel-alt);
+  border:2px solid var(--gold);
+  color:var(--gold);
+  font-family:'JetBrains Mono',monospace;
+  font-size:11px;
+  display:flex;align-items:center;justify-content:center;
+  z-index:2;
+}
+.rail a{
+  color:var(--text);
+  text-decoration:none;
+  font-size:14px;
+  display:block;
+  transition:color .15s;
+}
+.rail a:hover{color:var(--gold);}
+.rail li.done .node{background:var(--gold);color:#12151c;}
+.rail .sub{margin-top:4px;}
+.rail .sub a{color:var(--text-muted);font-size:12.5px;}
+
+.content{
+  flex:1;
+  padding:56px 64px;
+  max-width:980px;
+}
+@media(max-width:900px){
+  .layout{flex-direction:column;}
+  .sidebar{width:100%;height:auto;position:relative;}
+  .content{padding:32px 22px;}
+}
+
+/* typography */
+h2.step-title{
+  font-family:'Space Grotesk',sans-serif;
+  font-size:28px;
+  color:var(--gold);
+  margin:70px 0 6px 0;
+  padding-top:26px;
+  border-top:1px solid var(--border);
+  scroll-margin-top:20px;
+}
+h2.step-title:first-of-type{border-top:none;margin-top:0;padding-top:0;}
+.step-eyebrow{
+  font-family:'JetBrains Mono',monospace;
+  color:var(--teal);
+  font-size:12.5px;
+  letter-spacing:.06em;
+  text-transform:uppercase;
+  direction:ltr;text-align:right;
+}
+h3{
+  font-family:'Space Grotesk',sans-serif;
+  color:var(--teal);
+  font-size:19px;
+  margin-top:38px;
+}
+h4{color:var(--violet);font-size:16px;margin-top:26px;}
+p{margin:12px 0;}
+code{
+  font-family:'JetBrains Mono',monospace;
+  background:var(--panel-alt);
+  padding:2px 6px;
+  border-radius:5px;
+  color:var(--gold);
+  direction:ltr;
+  unicode-bidi:embed;
+  font-size:14px;
+}
+pre{
+  direction:ltr;
+  text-align:left;
+  background:#0d1017 !important;
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:18px;
+  overflow-x:auto;
+  margin:16px 0;
+}
+pre code{background:none;padding:0;color:inherit;}
+
+/* boxes */
+.box{
+  border-radius:10px;
+  padding:16px 20px;
+  margin:18px 0;
+  border-right:4px solid var(--teal);
+  background:var(--panel-alt);
+}
+.box.concept{border-color:var(--teal);}
+.box.why{border-color:var(--gold);}
+.box.warn{border-color:var(--rose);}
+.box .label{
+  font-family:'JetBrains Mono',monospace;
+  font-size:11.5px;
+  text-transform:uppercase;
+  letter-spacing:.05em;
+  color:var(--text-muted);
+  margin-bottom:6px;
+  display:block;
+  direction:ltr;text-align:right;
+}
+.box.concept .label{color:var(--teal);}
+.box.why .label{color:var(--gold);}
+.box.warn .label{color:var(--rose);}
+
+table.io{width:100%;border-collapse:collapse;margin:16px 0;font-size:14.5px;}
+table.io th,table.io td{border:1px solid var(--border);padding:8px 12px;text-align:right;}
+table.io th{background:var(--panel-alt);color:var(--gold);font-family:'JetBrains Mono',monospace;font-size:12px;}
+
+details.func{
+  background:var(--panel-alt);
+  border:1px solid var(--border);
+  border-radius:10px;
+  margin:20px 0;
+  padding:0;
+}
+details.func summary{
+  cursor:pointer;
+  padding:14px 18px;
+  font-family:'Space Grotesk',sans-serif;
+  color:var(--gold);
+  font-size:16px;
+  list-style:none;
+  display:flex;align-items:center;gap:10px;
+}
+details.func summary::-webkit-details-marker{display:none;}
+details.func summary::before{content:"▸";transition:transform .15s;}
+details.func[open] summary::before{transform:rotate(90deg);}
+details.func .inner{padding:0 18px 18px 18px;}
+
+.param-name{color:var(--rose);font-family:'JetBrains Mono',monospace;}
+
+hr.sep{border:none;border-top:1px dashed var(--border);margin:40px 0;}
+
+.pipeline-svg{width:100%;max-width:820px;margin:24px auto;display:block;}
+
+.glossary-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0;}
+@media(max-width:700px){.glossary-grid{grid-template-columns:1fr;}}
+.gterm{background:var(--panel-alt);border:1px solid var(--border);border-radius:10px;padding:14px 16px;}
+.gterm .t{color:var(--teal);font-family:'JetBrains Mono',monospace;font-weight:600;direction:ltr;text-align:right;display:block;margin-bottom:4px;}
+
+footer{color:var(--text-muted);font-size:13px;text-align:center;margin-top:80px;padding-bottom:40px;}
+a.top{color:var(--gold);}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav class="sidebar">
+  <h1>Multimodal RAG</h1>
+  <div class="subtitle">شرح كامل للـ notebook، سطر بسطر   🇹🇳</div>
+  <ul class="rail">
+    <li class="done"><span class="node">0</span><a href="#setup">Setup &amp; Imports</a></li>
+    <li class="done"><span class="node">1</span><a href="#loading">Document Loading</a></li>
+    <li class="done"><span class="node">2</span><a href="#chunking">Chunking</a></li>
+    <li class="done"><span class="node">3</span><a href="#summarize">AI Summarization</a></li>
+    <li class="done"><span class="node">4</span><a href="#export">Export to JSON</a></li>
+    <li class="done"><span class="node">5</span><a href="#vectorstore">Embedding + Vector Store</a></li>
+    <li class="done"><span class="node">6</span><a href="#retrieval">Retriever</a></li>
+    <li class="done"><span class="node">7</span><a href="#pipeline">Full Pipeline</a></li>
+    <li class="done"><span class="node">8</span><a href="#answer">Query + Answer</a></li>
+    <li class="done"><span class="node">9</span><a href="#glossary">AI Concepts Glossary</a></li>
+    <li class="done"><span class="node">✓</span><a href="#recap">Recap: Full Flow</a></li>
+  </ul>
+  <h5>Benbelagcem Mohamed</h5>
+</nav>
+
+<main class="content">
+
+<h2 class="step-title" id="intro" style="border-top:none;">مقدمة عامة</h2>
+<p>
+هاذا الـ notebook هو <b>Multimodal RAG pipeline</b> كامل: يعني نظام يقرا PDF (فيه text, tables, images)، يفهمو، يحولو لـ vectors، ويخزنهم في vector database باش نقدر نسقسي عليه أسئلة ونجيب جواب مبني على المحتوى الحقيقي متاع الـ PDF (مش من الـ imagination متاع الـ LLM).
+</p>
+<p>
+الـ PDF المستعمل هو <code>attention-is-all-you-need-Paper.pdf</code> (البيبر الأصلي متاع الـ Transformer architecture). الفكرة العامة: <b>Document → Elements → Chunks → AI Summaries → Embeddings → Vector Store → Retriever → LLM Answer</b>.
+</p>
+<div class="box why">
+<span class="label">Why RAG</span>
+LLM وحدو ما يعرفش شنوة موجود في PDF خاص متاعك. RAG يعطيه "الذاكرة" الوقتية: يجيب أهم أجزاء الوثيقة المرتبطة بالسؤال، ويحطهم في الـ prompt، وبعدين يخلي الـ LLM يجاوب بالاعتماد عليهم. هكا نتفاداو الـ hallucination ونعطيه معلومات محدثة/خاصة.
+</div>
+
+<h2 class="step-title" id="setup"><span class="step-eyebrow">Step 0</span><br>Environment Setup &amp; Imports</h2>
+<pre><code class="language-python">from unstructured.partition.pdf import partition_pdf
+from unstructured.chunking.title import chunk_by_title
+from langchain_core.documents import Document
+from langchain_groq import ChatGroq
+from langchain_chroma import Chroma
+from langchain_core.messages import HumanMessage</code></pre>
+
+<h3>library بـ library</h3>
+<table class="io">
+<tr><th>Library</th><th>واش تعمل</th><th>وين تتستعمل في الـ pipeline</th></tr>
+<tr><td><code>unstructured.partition.pdf</code></td><td>تقرا PDF وتفصلو لعناصر (text, table, image, title...)</td><td>Step 1: Document Loading</td></tr>
+<tr><td><code>unstructured.chunking.title</code></td><td>تقسم العناصر لـ chunks بالاعتماد على العناوين (titles)</td><td>Step 2: Chunking</td></tr>
+<tr><td><code>langchain_core.documents.Document</code></td><td>كلاس موحّد باش نخزن فيه أي "وثيقة" (text + metadata) في LangChain</td><td>Step 3 &amp; كل مكان يتصنع فيه chunk نهائي</td></tr>
+<tr><td><code>langchain_groq.ChatGroq</code></td><td>Wrapper باش تحكي مع LLM APIs متاع Groq (سريعة برشا)</td><td>Step 3 (summarization) &amp; Step 8 (answer generation)</td></tr>
+<tr><td><code>langchain_chroma.Chroma</code></td><td>Wrapper على ChromaDB، وهو الـ vector database</td><td>Step 5: Vector Store</td></tr>
+<tr><td><code>langchain_core.messages.HumanMessage</code></td><td>كلاس باش تبني رسالة "من المستخدم" فيها text و/أو images للـ multimodal LLM</td><td>Step 3 &amp; Step 8</td></tr>
+</table>
+
+<div class="box concept">
+<span class="label">Concept: Multimodal LLM</span>
+LLM عادي ياخذ text برك. LLM <b>multimodal</b> يقدر ياخذ text + images (وأحيانا audio) في نفس الرسالة، ويفهمهم مع بعضهم. هوني نستعملوه باش الموديل "يشوف" الصور والجداول اللي في الـ PDF، مش يقراهم كـ text برك.
+</div>
+
+<pre><code class="language-python">from dotenv import load_dotenv
+load_dotenv()
+import os
+api_key = os.getenv('GROQ_API_KEY')</code></pre>
+<p>
+<code>load_dotenv()</code> تقرا ملف <code>.env</code> اللي فيه الـ secrets (كيما API keys) وتحطهم كـ environment variables باش ما نكتبوش الـ API key كاش في الكود مباشرة (haga أمان مهمة برشا).<br>
+<code>api_key</code> variable تخزن قيمة متاع <code>GROQ_API_KEY</code> باش نستعملوها بعدين وقت نبداو الـ <code>ChatGroq</code> model.
+</p>
+<div class="box warn">
+<span class="label">لو حذفناها</span>
+لو ما استعملناش <code>load_dotenv()</code> ونكتبو الـ API key هكا كيما هو في الكود، ونرفعو الكود لـ GitHub مثلا، أي واحد يقدر ياخذ الـ key ويستعملها بحسابك (وتتحاسب فلوس!). هذا أهم best practice في أمان الـ secrets.
+</div>
+
+<h2 class="step-title" id="loading"><span class="step-eyebrow">Step 1</span><br>Document Loading (Partitioning)</h2>
+<p><b>Goal:</b> ناخذو PDF خام ونحولوه لقائمة من "عناصر" (elements) منظمين: كل عنصر يكون text block، ولا title، ولا table، ولا image.<br>
+<b>Input:</b> file path متاع الـ PDF.<br>
+<b>Output:</b> list متاع <code>elements</code> objects.<br>
+<b>ليه هذا الـ step ضروري:</b> PDF بطبعو "خام" — ما فماش structure واضحة (مش كيما JSON). لازمنا حد يفهم وين النص، وين الجدول، وين الصورة، قبل ما نبداو نقسمو المحتوى.
+</p>
+
+<details class="func" open>
+<summary>Function: partition_document()</summary>
+<div class="inner">
+<table class="io">
+<tr><th>Purpose</th><td>تاخذ path متاع PDF وترجع كل الـ elements المستخرجين منو</td></tr>
+<tr><th>Inputs</th><td><code>file_path: str</code></td></tr>
+<tr><th>Outputs</th><td>list متاع elements (من مكتبة unstructured)</td></tr>
+<tr><th>Workflow</th><td>تعيّط لـ <code>partition_pdf()</code> بـ parameters معينة، تطبع عدد العناصر، وترجعهم</td></tr>
+<tr><th>Why it exists</th><td>باش نلفّو استدعاء <code>partition_pdf</code> في function reusable، مع logging</td></tr>
+<tr><th>Used later in</th><td>مرتين: مرة manuel (cell 2)، ومرة داخل <code>run_complete_ingestion_pipeline()</code></td></tr>
+</table>
+<pre><code class="language-python">def partition_document(file_path : str):
+    print(f"Partitioning document : {file_path}")
+    elements = partition_pdf(
+        filename=file_path,
+        strategy="hi_res",
+        infer_table_structure=True,
+        extract_image_block_types=['Image'],
+        extract_image_block_to_payload=True
+    )
+    print(f"✅ Extracted {len(elements)} elements")
+    return elements</code></pre>
+<p><code>elements</code> variable: تخزن الـ list الكاملة متاع العناصر المستخرجين من الـ PDF (النتيجة متاع <code>partition_pdf</code>).</p>
+
+<h4>Parameters متاع partition_pdf()</h4>
+<p><span class="param-name">strategy="hi_res"</span> → استراتيجية "high resolution": تستعمل computer vision model باش تفهم الـ layout بدقة عالية (تعرف تفرق بين title و paragraph و image بصح)، أبطأ لكن أدق. لو بدلناها لـ <code>"fast"</code> باش تولي أسرع لكن أقل دقة، وممكن ما تعرفش تستخرج الصور بصح.</p>
+<p><span class="param-name">infer_table_structure=True</span> → تخلي الموديل "يستنتج" structure متاع الجداول (rows/columns) مش يقراها كـ نص خام برك، وتخزنهم كـ HTML جوا metadata.</p>
+<p><span class="param-name">extract_image_block_types=['Image']</span> → تقول للموديل: أي عنصر نوعو Image، استخرجو بصفة خاصة (مش تسيبو مدموج مع النص).</p>
+<p><span class="param-name">extract_image_block_to_payload=True</span> → تخزن الصورة نفسها (بصيغة base64) جوا الـ metadata متاع العنصر، باش نقدرو نستعملوها بعدين مع vision LLM.</p>
+</div>
+</details>
+
+<h3>استكشاف الـ elements</h3>
+<pre><code class="language-python">set([str(type(el)) for el in elements])</code></pre>
+<p>هاذي سطر استكشافي (exploration) برك: تعمل <code>set</code> متاع كل أنواع العناصر الموجودين، باش نشوفو شنوة الأنواع الموجودة (Title, NarrativeText, Table, Image...).</p>
+
+<pre><code class="language-python">elements[34].to_dict()</code></pre>
+<p><code>.to_dict()</code> method: تحول العنصر لـ dictionary باش نقدرو نشوفو كل خصائصو (text, metadata, coordinates...) بصفة مقروءة.</p>
+
+<pre><code class="language-python">images = [element for element in elements if element.category == 'Image']
+print(f"Found {len(images)} images")
+images[0].to_dict()</code></pre>
+<pre><code class="language-python">tables = [element for element in elements if element.category == 'Table']
+print(f"Found {len(tables)} tables")
+tables[0].to_dict()</code></pre>
+<p>
+هاذوما سطرين filtering: نصفّيو من <code>elements</code> برك اللي عندهم <code>category == 'Image'</code> ولا <code>'Table'</code>. الهدف: نتأكدو أن الاستخراج خدم مليح، ونشوفو شكل البيانات قبل ما نستعملوها.
+</p>
+<div class="box concept">
+<span class="label">Concept: Metadata</span>
+Metadata هي "بيانات على البيانات" — يعني معلومات إضافية مرفقة مع كل عنصر (كيما: من أي صفحة جا، شنوة نوعو، الـ HTML متاع الجدول لو كان جدول، الـ base64 لو كانت صورة). هذي الـ metadata نستعملوها بعدين باش نبني answer دقيق ونعرف نرجعو للمصدر الأصلي.
+</div>
+
+<h2 class="step-title" id="chunking"><span class="step-eyebrow">Step 2</span><br>Chunking</h2>
+<p><b>Goal:</b> نجمعو العناصر الصغار (title, paragraph, table...) في "chunks" أكبر شوية ومنطقية، باش كل chunk يكون وحدة معنى كاملة.<br>
+<b>Input:</b> list متاع elements.<br>
+<b>Output:</b> list متاع chunks.<br>
+<b>ليه:</b> لو استعملنا كل عنصر لوحدو كـ chunk، غادي يكون عندنا آلاف الـ chunks الصغار جدا (بعضهم سطر وحيد)، وهذا يخرب جودة الـ retrieval بعدين.
+</p>
+
+<details class="func" open>
+<summary>Function: create_chunks_by_title()</summary>
+<div class="inner">
+<table class="io">
+<tr><th>Purpose</th><td>تحول list متاع elements لـ chunks منطقية بالاعتماد على العناوين</td></tr>
+<tr><th>Inputs</th><td><code>elements</code>: list متاع العناصر من partition_pdf</td></tr>
+<tr><th>Outputs</th><td>list متاع chunks (نوعهم CompositeElement غالبا)</td></tr>
+<tr><th>Workflow</th><td>تعيّط لـ <code>chunk_by_title()</code> بـ parameters تحدد حجم الـ chunk</td></tr>
+<tr><th>Why it exists</th><td>باش نتحكمو في حجم وطريقة التقسيم بصفة موحدة وقابلة لإعادة الاستعمال</td></tr>
+<tr><th>Used later in</th><td>مباشرة (cell 7) و جوا <code>run_complete_ingestion_pipeline()</code></td></tr>
+</table>
+<pre><code class="language-python">def create_chunks_by_title(elements):
+    """Create intelligent chunks using title-based strategy"""
+    print("🔨 Creating smart chunks...")
+    chunks = chunk_by_title(
+        elements,
+        max_characters=3000,
+        new_after_n_chars=2400,
+        combine_text_under_n_chars=500
+    )
+    print(f"✅ Created {len(chunks)} chunks")
+    return chunks</code></pre>
+
+<h4>Parameters</h4>
+<p><span class="param-name">max_characters=3000</span> → الحد الأقصى المطلق: chunk ما يقدرش يفوت 3000 حرف، مهما صار.</p>
+<p><span class="param-name">new_after_n_chars=2400</span> → "soft limit": الموديل يحاول يبدا chunk جديد بعد 2400 حرف (يعطيه مرونة يكمل الجملة أو الفقرة الحالية بدل ما يقصها في نص الكلمة).</p>
+<p><span class="param-name">combine_text_under_n_chars=500</span> → أي chunk صغير من 500 حرف يتجمع مع الـ chunk اللي جنبو، باش نتفاداو chunks صغار جدا ما فيهمش معنى كافي.</p>
+<div class="box warn">
+<span class="label">واش يصير لو بدلنا القيم</span>
+لو حطينا <code>chunk_size</code> صغير برشا (مثلا 300): تحصل على chunks دقيقة برشا لكن مقطوعة/بلا context كافي، والـ retrieval يجيب معلومة ناقصة. لو حطيناه كبير برشا (مثلا 5000): كل chunk يخالط معلومات كثيرة مع بعضها (topics مختلفة)، فـ الـ similarity search توليش أقل دقة لأن الـ vector يمثل "خليط" مش فكرة وحدة واضحة.
+</div>
+</div>
+</details>
+
+<pre><code class="language-python">set([str(type(chunk)) for chunk in chunks])
+chunks[11].metadata.orig_elements[4].to_dict()</code></pre>
+<p>
+سطر استكشاف تاني: <code>chunk.metadata.orig_elements</code> هي list محفوظة جوا metadata متاع كل chunk، فيها العناصر الأصلية (elements) اللي تجمعو باش يكوّنو هاذا الـ chunk. هكا نقدرو دايما نرجعو للتفاصيل الأصلية (الصورة الخام، الجدول الخام) حتى بعد التجميع.
+</p>
+
+<h2 class="step-title" id="summarize"><span class="step-eyebrow">Step 3</span><br>AI-Enhanced Summarization (Multimodal)</h2>
+<p>
+هاذا أهم وأعقد step في الـ notebook. الهدف: كل chunk فيه صورة ولا جدول، نبعثوه لـ vision LLM باش يحولّو لـ <b>وصف نصي searchable</b> — لأن الـ embedding models العادية ما تفهمش صور، تفهم text برك. فـ باش نقدرو "نبحثو" على صورة، لازمنا نحولوها أولا لكلام يوصفها.
+</p>
+
+<details class="func">
+<summary>Function: separate_content_types()</summary>
+<div class="inner">
+<table class="io">
+<tr><th>Purpose</th><td>تحلل chunk وتفرز شنوة موجود فيه: text؟ table؟ image؟</td></tr>
+<tr><th>Inputs</th><td><code>chunk</code>: عنصر chunk واحد</td></tr>
+<tr><th>Outputs</th><td>dictionary فيه <code>text</code>, <code>tables</code>, <code>images</code>, <code>types</code></td></tr>
+<tr><th>Workflow</th><td>تلوج في <code>chunk.metadata.orig_elements</code>، تشوف نوع كل عنصر، وتجمع الجداول (كـ HTML) والصور (كـ base64) في lists منفصلة</td></tr>
+<tr><th>Why it exists</th><td>باش نعرفو "واش لازمنا نبعثو هذا الـ chunk للـ vision LLM ولا لا" — لو فيه text برك، ما فماش داعي لموديل مكلف</td></tr>
+<tr><th>Used in</th><td>داخل <code>summarise_chunks()</code></td></tr>
+</table>
+<pre><code class="language-python">def separate_content_types(chunk):
+    content_data = {
+        'text': chunk.text,
+        'tables': [],
+        'images': [],
+        'types': ['text']
+    }
+    if hasattr(chunk, 'metadata') and hasattr(chunk.metadata, 'orig_elements'):
+        for element in chunk.metadata.orig_elements:
+            element_type = type(element).__name__
+            if element_type == 'Table':
+                content_data['types'].append('table')
+                table_html = getattr(element.metadata, 'text_as_html', element.text)
+                content_data['tables'].append(table_html)
+            elif element_type == 'Image':
+                if hasattr(element, 'metadata') and hasattr(element.metadata, 'image_base64'):
+                    content_data['types'].append('image')
+                    content_data['images'].append(element.metadata.image_base64)
+    content_data['types'] = list(set(content_data['types']))
+    return content_data</code></pre>
+<p><code>hasattr(...)</code> → تتأكد "واش هاذا الـ object عندو هاذا الخاصية" قبل ما تحاول تجيبها، باش ما يطيحش الكود بـ error لو chunk ما عندوش <code>orig_elements</code> مثلا. هذا اسمو <i>defensive programming</i>.</p>
+</div>
+</details>
+
+<details class="func">
+<summary>Function: create_ai_enhanced_summary()</summary>
+<div class="inner">
+<table class="io">
+<tr><th>Purpose</th><td>تبني وصف نصي "غني" وقابل للبحث لمحتوى مختلط (text + tables + images) باستعمال vision LLM</td></tr>
+<tr><th>Inputs</th><td><code>text: str</code>, <code>tables: List[str]</code>, <code>images: List[str]</code></td></tr>
+<tr><th>Outputs</th><td>str: الوصف النهائي (searchable description)</td></tr>
+<tr><th>Workflow</th><td>تبني <code>llm</code> object، تركب prompt نصي فيه التعليمات + الجداول، تضيف الصور كـ <code>image_url</code> blocks، تبعث الكل كـ <code>HumanMessage</code> وحدة، وترجع الجواب</td></tr>
+<tr><th>Why it exists</th><td>باش نحول محتوى مختلط (multimodal) لـ representation نصي وحيد نقدر نعملولو embedding عادي</td></tr>
+<tr><th>Used in</th><td>داخل <code>summarise_chunks()</code>، غير إذا كان فيه tables أو images</td></tr>
+</table>
+<pre><code class="language-python">llm = ChatGroq(model="qwen/qwen3.6-27b", temperature=0, api_key=api_key)</code></pre>
+<p><span class="param-name">model="qwen/qwen3.6-27b"</span> → اسم الموديل المستعمل عبر Groq API — Qwen هو موديل عندو قدرات vision (يفهم صور)، ولازمنا هذا باش نبعثو لو صور.</p>
+<p><span class="param-name">temperature=0</span> → temperature تتحكم في "العشوائية" متاع الجواب. <code>0</code> يعني الموديل يكون deterministic برشا (نفس input يعطي تقريبا نفس output)، مناسب هوني لأننا نحبو وصف دقيق ومستقر، مش إبداعي.</p>
+
+<pre><code class="language-python">message_content = [{"type": "text", "text": prompt_text}]
+for image_base64 in images:
+    message_content.append({
+        "type": "image_url",
+        "image_url": {"url": f"data:image/jpeg;base64,{image_base64}"}
+    })
+message = HumanMessage(content=message_content)
+response = llm.invoke([message])</code></pre>
+<p>
+هاذي الطريقة الرسمية باش تبني رسالة multimodal: <code>message_content</code> تكون list فيها block نصي وblocks صور، كل واحد فيه <code>"type"</code> يحدد نوعو. الصورة تتبعث كـ <b>data URL</b> (<code>data:image/jpeg;base64,...</code>) يعني الصورة نفسها مدموجة جوا الرسالة، مش رابط خارجي.
+</p>
+<div class="box warn">
+<span class="label">try/except</span>
+الدالة ملفوفة بـ <code>try/except</code>: لو الـ API call فشل (مشكل نتورك، rate limit، إلخ)، بدل ما البرنامج كامل يطيح، ترجع <b>fallback summary</b> بسيطة (أول 300 حرف من النص + عدد الجداول/الصور). هذا مبدأ مهم: <i>graceful degradation</i>.
+</div>
+</div>
+</details>
+
+<details class="func">
+<summary>Function: summarise_chunks()</summary>
+<div class="inner">
+<table class="io">
+<tr><th>Purpose</th><td>تمشي على كل الـ chunks، وتبني LangChain <code>Document</code> نهائي لكل واحد</td></tr>
+<tr><th>Inputs</th><td><code>chunks</code>: list متاع الـ chunks الخام</td></tr>
+<tr><th>Outputs</th><td>list متاع <code>langchain_documents</code> (كل عنصر نوعو <code>Document</code>)</td></tr>
+<tr><th>Workflow</th><td>لكل chunk: تحلل نوع المحتوى (<code>separate_content_types</code>) → إذا فيه table/image تعمل AI summary، وإلا تخدم بالنص الخام → تبني <code>Document</code> فيه <code>page_content</code> (المحتوى النهائي للـ embedding) و<code>metadata</code> (المحتوى الأصلي الكامل، محفوظ كـ JSON)</td></tr>
+<tr><th>Why it exists</th><td>هي "المايسترو" اللي يربط كل الدوال السابقة مع بعض في loop واحد</td></tr>
+<tr><th>Used later in</th><td>جوا <code>run_complete_ingestion_pipeline()</code></td></tr>
+</table>
+<pre><code class="language-python">doc = Document(
+    page_content=enhanced_content,
+    metadata={
+        "original_content": json.dumps({
+            "raw_text": content_data['text'],
+            "tables_html": content_data['tables'],
+            "images_base64": content_data['images']
+        })
+    }
+)</code></pre>
+<div class="box why">
+<span class="label">ليه نخزنو النص الأصلي في metadata؟</span>
+<code>page_content</code> (الوصف المولّد من AI) هو اللي نعملولو embedding ونستعملو للبحث، لأنو "searchable" أكثر. لكن وقت نجاوبو على السؤال، نحبو الجداول والصور <b>الأصليين</b> (مش الملخص) باش الجواب يكون دقيق و rich. فـ خزّنا الاثنين: نسخة "للبحث" ونسخة "للعرض/الجواب".
+</div>
+</div>
+</details>
+
+<h3>concepts مهمة هوني</h3>
+<div class="glossary-grid">
+<div class="gterm"><span class="t">Vision LLM</span>موديل LLM قادر يقرا صور بجانب النص، ويفهم شنوة فيهم (رسوم بيانية، جداول، صور).</div>
+<div class="gterm"><span class="t">Prompt Template</span>القالب النصي الثابت اللي نبنيو فيه التعليمات للموديل، ونحط فيه المتغيرات (كيما النص، الجداول) بصفة ديناميكية.</div>
+<div class="gterm"><span class="t">Inference</span>لحظة استعمال الموديل باش يعطي جواب (خلاف الـ training). كل مرة نعيّطو <code>llm.invoke()</code> نعملو inference.</div>
+<div class="gterm"><span class="t">Temperature</span>parameter يتحكم في "الجرأة/العشوائية" متاع الجواب، من 0 (مستقر ومحدد) لـ 1+ (متنوع وإبداعي أكثر).</div>
+</div>
+
+<h2 class="step-title" id="export"><span class="step-eyebrow">Step 4</span><br>Export Chunks to JSON</h2>
+<details class="func">
+<summary>Function: export_chunks_to_json()</summary>
+<div class="inner">
+<table class="io">
+<tr><th>Purpose</th><td>تحفظ الـ chunks (بالمحتوى المولّد + الأصلي) في ملف JSON على القرص</td></tr>
+<tr><th>Inputs</th><td><code>chunks</code>, <code>filename</code> (اختياري)</td></tr>
+<tr><th>Outputs</th><td>ملف <code>.json</code> على القرص + ترجع نفس البيانات كـ list</td></tr>
+<tr><th>Workflow</th><td>تبني list من dictionaries (id، المحتوى المحسّن، المحتوى الأصلي)، وتكتبها بـ <code>json.dump</code></td></tr>
+<tr><th>Why it exists</th><td>debugging/inspection — باش نقدرو نفتحو الملف ونتأكدو بعيوننا واش الـ pipeline خدمت مليح، بلا ما نرجعو نلوجو في Python objects</td></tr>
+</table>
+<pre><code class="language-python">for i, doc in enumerate(chunks):
+    chunk_data = {
+        "chunk_id": i + 1,
+        "enhanced_content": doc.page_content,
+        "metadata": {
+            "original_content": json.loads(doc.metadata.get("original_content", "{}"))
+        }
+    }</code></pre>
+<p><code>enumerate(chunks)</code> تعطينا index (i) مع كل chunk في نفس الوقت. <code>json.loads(...)</code> تحول الـ string المخزنة (JSON كـ نص) رجوع لـ dictionary حقيقي، باش الملف النهائي يكون JSON منظم مش نص جوا نص.</p>
+</div>
+</details>
+
+<h2 class="step-title" id="vectorstore"><span class="step-eyebrow">Step 5</span><br>Embedding &amp; Vector Store</h2>
+<p><b>Goal:</b> نحولو كل <code>Document</code> (بالمحتوى النصي بعد الملخص) لـ vector رقمي، ونخزنو الكل في vector database باش نقدرو نبحثو فيه بالمعنى (semantic search) مش بالكلمات فقط.</p>
+
+<div class="box concept">
+<span class="label">Concept: Embedding</span>
+Embedding هو تمثيل رقمي (vector من مئات الأرقام) لأي نص، بحيث النصوص "القريبة في المعنى" يكون عندهم vectors قريبين في الفضاء الرياضي. مثلا "قطة" و"هرة" يكونو قريبين، بعيدين على "طيارة".
+</div>
+
+<details class="func" open>
+<summary>Function: create_vector_store()</summary>
+<div class="inner">
+<table class="io">
+<tr><th>Purpose</th><td>تعمل embedding لكل الـ documents، وتخزنهم في ChromaDB على القرص</td></tr>
+<tr><th>Inputs</th><td><code>documents</code>: list متاع <code>Document</code>, <code>persist_directory</code>: وين نخزنو</td></tr>
+<tr><th>Outputs</th><td><code>vectorstore</code> object (Chroma)</td></tr>
+<tr><th>Workflow</th><td>تبني embedding model → تعيّط <code>Chroma.from_documents()</code> اللي تعمل embedding + تخزين في خطوة وحدة</td></tr>
+<tr><th>Why it exists</th><td>باش يكون عندنا function موحدة نعاود نستعملها لأي مجموعة documents</td></tr>
+</table>
+<pre><code class="language-python">embeddings = HuggingFaceEmbeddings(model_name="BAAI/bge-base-en-v1.5")
+vectorstore = Chroma.from_documents(
+    documents=documents,
+    embedding=embedding_model,
+    persist_directory=persist_directory,
+    collection_metadata={"hnsw:space": "cosine"}
+)</code></pre>
+<p><span class="param-name">model_name="BAAI/bge-base-en-v1.5"</span> → موديل embedding مفتوح المصدر (من BAAI)، مخصص للـ English text، معروف بجودة عالية في semantic search.</p>
+<p><span class="param-name">persist_directory</span> → المسار على القرص وين ChromaDB تخزن الـ vectors، باش ما نخسروهمش وقت نعاودو نشغلو البرنامج (بلا ما نعاودو نعملو embedding من جديد، اللي يكلف وقت وفلوس).</p>
+<p><span class="param-name">collection_metadata={"hnsw:space": "cosine"}</span> → تقول لـ ChromaDB: وقت تقارن بين vectors، استعملي <b>cosine similarity</b> كـ مقياس المسافة (مش Euclidean مثلا).</p>
+</div>
+</details>
+
+<div class="box concept">
+<span class="label">Concept: Vector Database</span>
+قاعدة بيانات مخصصة لتخزين vectors كبار العدد، وتقدر تلقى بسرعة "أقرب vectors" لـ vector معين (query). ChromaDB هي وحدة من هاذوما، خفيفة و local (تخدم من غير سرفر خارجي).
+</div>
+<div class="box concept">
+<span class="label">Concept: Cosine Similarity</span>
+طريقة نقيسو بيها "قداش قريبين" جوز vectors، بالاعتماد على <i>الزاوية</i> بينهم (مش الطول). كل ما الزاوية صغيرة (cosine قريب من 1) كل ما المعنى يكون متشابه أكثر.
+</div>
+
+<h2 class="step-title" id="retrieval"><span class="step-eyebrow">Step 6</span><br>Retriever &amp; Similarity Search</h2>
+<pre><code class="language-python">query = "What are the two main components of the Transformer architecture?"
+retriever = db.as_retriever(search_kwargs={"k": 3})
+chunks = retriever.invoke(query)</code></pre>
+<p><code>db.as_retriever(...)</code> تحول الـ vectorstore لـ <code>retriever</code> object — واجهة موحدة في LangChain باش "تجيب" أقرب documents لأي سؤال.</p>
+<p><span class="param-name">search_kwargs={"k": 3}</span> → هاذي الـ <b>top-k retrieval</b>: نطلبو غير أقرب 3 chunks للسؤال، مش الكل.</p>
+<div class="box concept">
+<span class="label">Concept: Retriever</span>
+Component وظيفتو الوحيدة: ياخذ query نصي، يحولو لـ embedding، يقارنو مع كل الـ vectors المخزنين (similarity search)، ويرجع أقرب documents.
+</div>
+<div class="box concept">
+<span class="label">Concept: Top-k Retrieval</span>
+بدل ما نجيبو <b>كل</b> النتائج، نحددو عدد ثابت (k) من أقرب النتائج. k صغير = دقة أعلى لكن معلومة أقل. k كبير = معلومة أكثر لكن ممكن تدخل "ضجيج" (noise) مش مرتبط بالسؤال.
+</div>
+
+<h2 class="step-title" id="pipeline"><span class="step-eyebrow">Step 7</span><br>Full Ingestion Pipeline</h2>
+<details class="func" open>
+<summary>Function: run_complete_ingestion_pipeline()</summary>
+<div class="inner">
+<table class="io">
+<tr><th>Purpose</th><td>تربط كل الـ steps السابقة (Loading → Chunking → Summarization → Vector Store) في function وحدة</td></tr>
+<tr><th>Inputs</th><td><code>pdf_path: str</code></td></tr>
+<tr><th>Outputs</th><td><code>db</code>: vectorstore جاهز للاستعمال</td></tr>
+<tr><th>Workflow</th><td>تعيّط بالترتيب: <code>partition_document</code> → <code>create_chunks_by_title</code> → <code>summarise_chunks</code> → <code>create_vector_store</code></td></tr>
+<tr><th>Why it exists</th><td>باش أي PDF جديد، نقدرو "نأتمتو" كامل العملية بسطر واحد بدل ما نعاودو كل step يدويا</td></tr>
+</table>
+<pre><code class="language-python">def run_complete_ingestion_pipeline(pdf_path: str):
+    elements = partition_document(pdf_path)
+    chunks = create_chunks_by_title(elements)
+    summarised_chunks = summarise_chunks(chunks)
+    db = create_vector_store(summarised_chunks, persist_directory="dbv2/chroma_db")
+    return db
+
+db = run_complete_ingestion_pipeline("./attention-is-all-you-need-Paper.pdf")</code></pre>
+<div class="box why">
+<span class="label">ليه هذا الـ pattern مهم</span>
+هذا مثال كلاسيكي على <i>orchestration function</i>: تجمع خطوات معقدة في واجهة بسيطة. لو حبيت تبدل ملف PDF آخر، حاجتك function وحدة برك — الكود ما يتكررش.
+</div>
+</div>
+</details>
+
+<h2 class="step-title" id="answer"><span class="step-eyebrow">Step 8</span><br>Query + Multimodal Answer Generation</h2>
+<pre><code class="language-python">query = "How many attention heads does the Transformer use, and what is the dimension of each head?"
+retriever = db.as_retriever(search_kwargs={"k": 3})
+chunks = retriever.invoke(query)</code></pre>
+<p>نفس المنطق متاع الـ retrieval السابق: نجيبو أقرب 3 chunks للسؤال الجديد.</p>
+
+<details class="func" open>
+<summary>Function: generate_final_answer()</summary>
+<div class="inner">
+<table class="io">
+<tr><th>Purpose</th><td>تبني جواب نهائي على السؤال بالاعتماد على المحتوى الأصلي (نص + جداول + صور) متاع الـ chunks المسترجعة</td></tr>
+<tr><th>Inputs</th><td><code>chunks</code>: الـ documents المسترجعة, <code>query</code>: السؤال</td></tr>
+<tr><th>Outputs</th><td>str: الجواب النهائي</td></tr>
+<tr><th>Workflow</th><td>تبني prompt فيه السؤال، تلوج على كل chunk وتفك الـ <code>original_content</code> (اللي خزناها في Step 3) وتضيف النص والجداول، وتضيف كل الصور كـ image blocks، وتبعث الكل كرسالة multimodal وحدة للـ LLM</td></tr>
+<tr><th>Why it exists</th><td>هذا هو "المرحلة الأخيرة" من RAG: Retrieval + Generation مع بعض</td></tr>
+</table>
+<pre><code class="language-python">for i, chunk in enumerate(chunks):
+    if "original_content" in chunk.metadata:
+        original_data = json.loads(chunk.metadata["original_content"])
+        raw_text = original_data.get("raw_text", "")
+        tables_html = original_data.get("tables_html", [])</code></pre>
+<div class="box why">
+<span class="label">ليه نستعملو original_content هوني، مش enhanced_content؟</span>
+تفكر Step 3: خزّنا وصف مبسط (AI summary) باش نعملولو <b>بحث</b>، لكن خزّنا كيفكيف النص/الجداول/الصور <b>الأصليين</b> جوا الـ metadata. توا وقت الجواب، نحبو أدق معلومة ممكنة، فـ نرجعو للأصل مش للملخص.
+</div>
+<pre><code class="language-python">llm = ChatGroq(model="qwen/qwen3.6-27b", temperature=0)
+response = llm.invoke([message])</code></pre>
+</div>
+</details>
+
+<div class="box concept">
+<span class="label">Concept: Context Window</span>
+العدد الأقصى من <b>tokens</b> (كلمات/أجزاء كلمات) اللي الموديل يقدر "يشوف" في نفس الوقت (السؤال + المحتوى المسترجع + التعليمات). لهذا السبب نحددو top-k صغير (3 مثلا)، باش ما نفوتوش الحد ونعطيو الموديل معلومة مركزة.
+</div>
+<div class="box concept">
+<span class="label">Concept: Token</span>
+الوحدة الأساسية اللي يقرا بيها الـ LLM — مش بالضبط كلمة، غالبا جزء من كلمة. كل نص (prompt أو جواب) يتحول لتوكنز قبل ما الموديل يعالجو.
+</div>
+
+<h2 class="step-title" id="glossary"><span class="step-eyebrow">Reference</span><br>AI Concepts Glossary</h2>
+<div class="glossary-grid">
+<div class="gterm"><span class="t">Chunking</span>تقسيم وثيقة كبيرة لقطع أصغر (chunks) باش نقدرو نعملولها embedding ونبحثو فيها بدقة.</div>
+<div class="gterm"><span class="t">Document Loader</span>Component وظيفتو يقرا ملف خام (PDF, DOCX...) ويحولو لصيغة قابلة للمعالجة (elements/documents).</div>
+<div class="gterm"><span class="t">Semantic Search</span>بحث بالمعنى، مش بمطابقة الكلمات الحرفية. "سيارة" تقدر تلقى "car" أو "vehicle" لو الـ embeddings متعددين اللغات.</div>
+<div class="gterm"><span class="t">Hybrid Search</span>مزيج بين semantic search (embeddings) و keyword search (كلمات مطابقة)، باش نجمعو مزايا الاثنين. (ما تستعملش في هاذا الـ notebook، لكن مفهوم مهم في RAG بصفة عامة.)</div>
+<div class="gterm"><span class="t">MMR (Maximal Marginal Relevance)</span>طريقة retrieval تحاول تجيب نتائج متنوعة (مش كلهم متشابهين برشا لبعضهم)، باش نتفاداو التكرار.</div>
+<div class="gterm"><span class="t">Reranker</span>موديل ثاني يجي بعد الـ retriever الأولاني، يعاود يرتب النتائج بدقة أكثر قبل ما نبعثوها للـ LLM. (مش مستعمل هوني، لكن تحسين شائع.)</div>
+</div>
+
+<h2 class="step-title" id="recap"><span class="step-eyebrow">Summary</span><br>Recap: تدفق الـ Pipeline كامل</h2>
+<svg class="pipeline-svg" viewBox="0 0 820 150" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#8b93a7"/></marker>
+  </defs>
+  <g font-family="Space Grotesk, sans-serif" font-size="13" fill="#e7e5e0" text-anchor="middle">
+    <g>
+      <rect x="10" y="55" width="110" height="40" rx="8" fill="#1f2433" stroke="#e8a33d"/>
+      <text x="65" y="79">PDF</text>
+    </g>
+    <line x1="120" y1="75" x2="155" y2="75" stroke="#8b93a7" marker-end="url(#arrow)"/>
+    <g>
+      <rect x="160" y="55" width="120" height="40" rx="8" fill="#1f2433" stroke="#e8a33d"/>
+      <text x="220" y="79">Elements</text>
+    </g>
+    <line x1="280" y1="75" x2="315" y2="75" stroke="#8b93a7" marker-end="url(#arrow)"/>
+    <g>
+      <rect x="320" y="55" width="110" height="40" rx="8" fill="#1f2433" stroke="#4fd1c5"/>
+      <text x="375" y="79">Chunks</text>
+    </g>
+    <line x1="430" y1="75" x2="465" y2="75" stroke="#8b93a7" marker-end="url(#arrow)"/>
+    <g>
+      <rect x="470" y="55" width="130" height="40" rx="8" fill="#1f2433" stroke="#4fd1c5"/>
+      <text x="535" y="79">AI Summary</text>
+    </g>
+    <line x1="600" y1="75" x2="635" y2="75" stroke="#8b93a7" marker-end="url(#arrow)"/>
+    <g>
+      <rect x="640" y="55" width="120" height="40" rx="8" fill="#1f2433" stroke="#9b8cf2"/>
+      <text x="700" y="79">Vector DB</text>
+    </g>
+  </g>
+</svg>
+<p>
+باختصار: <b>PDF</b> يتقسم لـ <b>Elements</b> (unstructured) → يتجمعو في <b>Chunks</b> منطقية (chunk_by_title) → كل chunk فيه صورة/جدول يتحول لـ <b>AI Summary</b> نصي (vision LLM) → كل شيء يتحول لـ <b>Embeddings</b> ويتخزن في <b>Vector DB</b> (Chroma). وقت السؤال: نجيبو أقرب k chunks (<b>Retriever</b>) ونبعثو محتواهم الأصلي (نص + جداول + صور) لـ LLM باش يبني <b>الجواب</b> النهائي.
+</p>
+<p>
+باش تعاود تبني هاذا المشروع من الصفر: راجع الترتيب أعلاه، واحفظ بالخصوص أنو عندك "نسختين" من كل محتوى — نسخة مبسطة للبحث (embedding) ونسخة كاملة أصلية للجواب. هذا هو "السر" الحقيقي وراء جودة الـ multimodal RAG هاذا.
+</p>
+
+<footer>
+Generated explainer · Multimodal RAG Notebook Benbelagcem Mohamed 🇹🇳 · <a class="top" href="#setup">للفوق ⬆</a><br /> 
+My linkedIn Account <a class="top" href="https://www.linkedin.com/in/mohamed-benbelgacem12/">linkedIn</a>
+</footer>
+
+</main>
+</div>
+<script>hljs.highlightAll();</script>
+</body>
+</html>
