@@ -1,0 +1,19 @@
+streamlit>=1.36
+python-dotenv>=1.0
+
+# RAG / LangChain stack
+langchain>=0.3
+langchain-core>=0.3
+langchain-community>=0.3
+langchain-groq>=0.2
+langchain-chroma>=0.1
+langchain-huggingface>=0.1
+langchain-openai>=0.2
+rank_bm25>=0.2
+
+# Vector store + embeddings
+chromadb>=0.5
+sentence-transformers>=3.0
+
+# Document partitioning (PDF text/tables/images)
+unstructured[pdf]>=0.15
